@@ -128,17 +128,14 @@ export default function Login() {
                     <div className="h-px flex-1 bg-[#3A3A3A]"></div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                    <button className="flex items-center justify-center gap-2 rounded-xl border border-[#3A3A3A] bg-[#252525] py-2.5 text-white text-sm transition-all duration-300 hover:border-pink-500 hover:bg-[#2F2F2F]">
-                        <img src="/goggle.png" alt="Google" className="h-4 sm:h-5" />
-                        <span>Google</span>
-                    </button>
+                {/* <div className="space-y-3">
+                    <GoogleButton onCredential={handleGoogle} text="signin_with" />
 
                     <button className="flex items-center justify-center gap-2 rounded-xl border border-[#3A3A3A] bg-[#252525] py-2.5 text-white text-sm transition-all duration-300 hover:border-pink-500 hover:bg-[#2F2F2F]">
                         <img src="/apple.png" alt="Apple" className="h-4 sm:h-5" />
                         <span>Apple</span>
                     </button>
-                </div>
+                </div> */}
             </div>
         </div>
     )

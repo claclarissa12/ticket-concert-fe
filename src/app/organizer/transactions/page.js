@@ -4,10 +4,19 @@
 import { useCallback, useEffect, useState } from "react"
 import EoGuard from "@/components/EO/guardEO"
 import OrganizerSidebar from "@/components/EO/sidebarEO"
-import { organizerApi } from "../../../../lib/api"
+import { organizerApi, apiFetch } from "../../../../lib/api"
 import BackButton from "@/components/cards/back"
 
 export default function TransactionsPage() {
+
+    // refund state
+    const [refundOrder, setRefundOrder] = useState(null)
+    const [refundTickets, setRefundTickets] = useState([])
+    const [selectedTicketIds, setSelectedTicketIds] = useState([])
+    const [refundReason, setRefundReason] = useState("")
+    const [refundSaving, setRefundSaving] = useState(false)
+    const [message, setMessage] = useState("")
+
     const [orders, setOrders] = useState([])
     const [concerts, setConcerts] = useState([])
     const [selectedConcertId, setSelectedConcertId] = useState("")
@@ -36,6 +45,59 @@ export default function TransactionsPage() {
         }
         fetchConcerts()
     }, [])
+
+    const openRefundPanel = async (order) => {
+    try {
+        setError("")
+        const res = await apiFetch(
+            `/eo/orders/${order.id}/refundable-tickets`
+        )
+
+        setRefundOrder(order)
+        setRefundTickets(res.data || [])
+        setSelectedTicketIds([])
+        setRefundReason("")
+    } catch (err) {
+        setError(err.message)
+    }
+}
+
+const submitOrganizerRefund = async () => {
+    if (!refundOrder || selectedTicketIds.length === 0) {
+        setError("Select at least one ticket.")
+        return
+    }
+
+    if (!refundReason.trim()) {
+        setError("Refund reason is required.")
+        return
+    }
+
+    try {
+        setRefundSaving(true)
+        setError("")
+
+        await apiFetch(`/eo/orders/${refundOrder.id}/refund`, {
+            method: "POST",
+            body: JSON.stringify({
+                ticket_ids: selectedTicketIds,
+                reason: refundReason
+            })
+        })
+
+        setRefundOrder(null)
+        setRefundTickets([])
+        setSelectedTicketIds([])
+        setRefundReason("")
+        setMessage("Refund request sent to Midtrans.")
+
+        await fetchOrders()
+    } catch (err) {
+        setError(err.message)
+    } finally {
+        setRefundSaving(false)
+    }
+}
 
     const fetchOrders = useCallback(async () => {
         if (!selectedConcertId) return
@@ -173,6 +235,7 @@ export default function TransactionsPage() {
                                             <th className="px-5 py-4">Amount</th>
                                             <th className="px-5 py-4 text-center">Status</th>
                                             <th className="px-5 py-4 text-right">Date</th>
+                                            <th className="px-5 py-4">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -211,12 +274,85 @@ export default function TransactionsPage() {
                                                     </td>
                                                     <td className="px-5 py-5 text-right">
                                                         <p className="text-sm text-gray-300">{formatDate(order.created_at)}</p>
-                                                    </td>
+                                                    </td> 
+                                                    <td>
+
+                                                    {order.status === "paid" && (
+                                                        <button
+                                                        onClick={() => openRefundPanel(order)}
+                                                        className="text-xs px-3 py-2 rounded-lg border border-[#FBADCC]/40 text-[#FBADCC]"
+                                                        >
+                                                            Refund Tickets
+                                                        </button>
+                                                    )}
+                                                   </td>
                                                 </tr>
                                             ))
                                         )}
                                     </tbody>
                                 </table>
+                                {refundOrder && (
+                                    <div className="mt-6 bg-[#1a1a1a] border border-[#333] rounded-2xl p-5">
+                                        <h2 className="font-semibold">
+                                            Refund Order #{refundOrder.id}
+                                        </h2>
+
+                                        <p className="text-xs text-gray-400 mt-1">
+                                            Select the tickets the organizer wants to refund.
+                                        </p>
+
+                                        <div className="space-y-3 mt-5">
+                                            {refundTickets.map(ticket => (
+                                                <label
+                                                    key={ticket.id}
+                                                    className="flex items-center justify-between gap-3 p-3 bg-[#272727] rounded-xl"
+                                                >
+                                                    <span className="flex items-center gap-3 text-sm">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selectedTicketIds.includes(ticket.id)}
+                                                            onChange={() => setSelectedTicketIds(current =>
+                                                                current.includes(ticket.id)
+                                                                    ? current.filter(id => id !== ticket.id)
+                                                                    : [...current, ticket.id]
+                                                            )}
+                                                        />
+                                                        {ticket.tier_name} · Ticket #{ticket.id}
+                                                    </span>
+
+                                                    <span className="text-sm text-[#FBADCC]">
+                                                        {formatRupiah(ticket.price)}
+                                                    </span>
+                                                </label>
+                                            ))}
+                                        </div>
+
+                                        <textarea
+                                            value={refundReason}
+                                            onChange={e => setRefundReason(e.target.value)}
+                                            placeholder="Refund reason..."
+                                            rows={3}
+                                            className="w-full mt-4 bg-[#272727] border border-[#444] rounded-xl p-3 text-sm"
+                                        />
+
+                                        <div className="flex gap-3 mt-4">
+                                            <button
+                                                onClick={submitOrganizerRefund}
+                                                disabled={refundSaving || selectedTicketIds.length === 0}
+                                                className="bg-[#FBADCC] text-black rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-40"
+                                            >
+                                                {refundSaving ? "Processing..." : "Send Refund"}
+                                            </button>
+
+                                            <button
+                                                onClick={() => setRefundOrder(null)}
+                                                className="border border-[#444] rounded-xl px-4 py-3 text-sm"
+                                            >
+                                                Close
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 

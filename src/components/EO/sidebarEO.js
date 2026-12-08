@@ -91,6 +91,17 @@ export default function OrganizerSidebar() {
             )
         },
         {
+            href: "/organizer/refunds",
+            label: "Refunds",
+            icon: (
+                <svg  xmlns="http://www.w3.org/2000/svg"width="20"  height="20"m fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"
+                >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 14L4 9m0 0l5-5M4 9h10.5a5.5 5.5 0 015.5 5.5v0a5.5 5.5 0 01-5.5 5.5H11" />
+                    <path strokeLinecap="round" strokeLinejoin="round"  d="M12 11.5v5m-1.5-4h2a1 1 0 010 2h-1a1 1 0 000 2h2"  />
+                </svg>
+            )
+        },
+        {
             href: "/organizer/profileEO",
             label: "Profile",
             icon: (
