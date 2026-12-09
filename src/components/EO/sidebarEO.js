@@ -110,6 +110,15 @@ export default function OrganizerSidebar() {
                 </svg>
             )
         },
+        {
+            href: "/organizer/earnings",
+            label: "Earnings",
+            icon: (
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill ="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 2v20m5-15H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+                </svg>
+            )
+        },
     ]
 
     return (
