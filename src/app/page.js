@@ -1,14 +1,14 @@
 "use client"
 import { Calendar, CreditCard, MapPin, MousePointerClick, QrCode, Ticket } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { concertApi } from "../../lib/api";
+import { useEffect, useState } from "react";
+import { concertApi, authApi } from "../../lib/api";
 import { useRouter } from "next/navigation";
 
 export default function Landing() {
   const [concerts, setConcerts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const formRef = useRef(null);
+  
   const router = useRouter();
   const [countdown, setCountdown] = useState(5);
   const [isOrganizerFormOpen, setIsOrganizerFormOpen] = useState(false);
@@ -64,40 +64,31 @@ export default function Landing() {
     return () => clearTimeout(timer);
   }, [submitSuccess, countdown]);
 
-  const handleOrganizerSubmit = async (e) => {
+const handleOrganizerSubmit = async (e) => {
     e.preventDefault();
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const email = formData.get("email")?.toString().trim();
 
     setIsSubmitting(true);
     setSubmitError("");
     setSubmitSuccess(false);
 
-
     try {
-      const response = await fetch("https://formspree.io/f/xppdodal", {
-        method: "POST",
-        body: new FormData(formRef.current),
-        headers: {
-          Accept: "application/json",
-        },
-      });
+        await authApi.submitEOApplication({ email });
 
-      if (response.ok) {
-        formRef.current.reset();
+        form.reset();
         setCountdown(5);
         setSubmitSuccess(true);
-      }
-      if (response.ok) {
-        formRef.current.reset();
-        setSubmitSuccess(true);
-      } else {
-        setSubmitError("Failed to submit registration. Please try again.");
-      }
-    } catch (error) {
-      setSubmitError("Something went wrong. Please check your connection.");
+    } catch (err) {
+        setSubmitError(
+            err.message || "Failed to submit registration. Please try again."
+        );
     } finally {
-      setIsSubmitting(false);
+        setIsSubmitting(false);
     }
-  };
+};
 
   return (
     <main className="min-h-screen bg-[#0f0f11] text-white font-sans">
@@ -482,132 +473,41 @@ export default function Landing() {
                   </h2>
 
                   <p className="text-sm text-gray-400 mt-2">
-                    Lengkapi informasi berikut untuk mendaftarkan
-                    organisasi Anda sebagai Event Organizer.
+                    Submit your email address to apply as an Event Organizer.
+                    Our administrator will review your application.
                   </p>
 
                 </div>
 
                 {/* Form */}
                 <form
-                  ref={formRef}
                   onSubmit={handleOrganizerSubmit}
                   className="p-6 flex flex-col gap-5"
                 >
-
-                  {/* Organization name */}
                   <div className="flex flex-col gap-2">
-
                     <label className="text-sm font-medium text-white">
-                      Nama Organisasi / Event Organizer
-                    </label>
-
-                    <input
-                      type="text"
-                      name="organization_name"
-                      placeholder="Contoh: Jakarta Music Production"
-                      required
-                      className="w-full bg-[#0f0f11] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-gray-600 outline-none focus:border-[#E21D8F] transition"
-                    />
-
-                  </div>
-
-                  {/* Applicant name */}
-                  <div className="flex flex-col gap-2">
-
-                    <label className="text-sm font-medium text-white">
-                      Nama Penanggung Jawab
-                    </label>
-
-                    <input
-                      type="text"
-                      name="applicant_name"
-                      placeholder="Nama lengkap Anda"
-                      required
-                      className="w-full bg-[#0f0f11] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-gray-600 outline-none focus:border-[#E21D8F] transition"
-                    />
-
-                  </div>
-
-                  {/* Email */}
-                  <div className="flex flex-col gap-2">
-
-                    <label className="text-sm font-medium text-white">
-                      Email
+                      Email Aktif
                     </label>
 
                     <input
                       type="email"
                       name="email"
-                      placeholder="organizer@email.com"
+                      placeholder="organizer@gmail.com"
                       required
+                      maxLength={150}
                       className="w-full bg-[#0f0f11] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-gray-600 outline-none focus:border-[#E21D8F] transition"
                     />
 
+                    <p className="text-xs text-gray-500">
+                      Gunakan email yang aktif. Jika pendaftaran disetujui,
+                      informasi login akan dikirim ke alamat email ini.
+                    </p>
                   </div>
 
-                  {/* Phone */}
-                  <div className="flex flex-col gap-2">
-
-                    <label className="text-sm font-medium text-white">
-                      Nomor WhatsApp
-                    </label>
-
-                    <input
-                      type="tel"
-                      name="phone"
-                      placeholder="08xxxxxxxxxx"
-                      required
-                      className="w-full bg-[#0f0f11] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-gray-600 outline-none focus:border-[#E21D8F] transition"
-                    />
-
-                  </div>
-
-                  {/* Instagram */}
-                  <div className="flex flex-col gap-2">
-
-                    <label className="text-sm font-medium text-white">
-                      Instagram Organisasi
-                    </label>
-
-                    <input
-                      type="text"
-                      name="instagram"
-                      placeholder="@organisasianda"
-                      className="w-full bg-[#0f0f11] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-gray-600 outline-none focus:border-[#E21D8F] transition"
-                    />
-
-                  </div>
-
-                  {/* Description */}
-                  <div className="flex flex-col gap-2">
-
-                    <label className="text-sm font-medium text-white">
-                      Tentang Organisasi
-                    </label>
-
-                    <textarea
-                      name="organization_description"
-                      placeholder="Ceritakan sedikit tentang organisasi Anda dan event yang pernah diselenggarakan..."
-                      rows={4}
-                      required
-                      className="w-full bg-[#0f0f11] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-gray-600 outline-none focus:border-[#E21D8F] transition resize-none"
-                    />
-
-                  </div>
-
-                  {/* Hidden subject */}
-                  <input
-                    type="hidden"
-                    name="_subject"
-                    value="New Event Organizer Registration"
-                  />
-
-                  {/* Submit */}
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full bg-[#E21D8F] hover:bg-pink-600 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-[#E21D8F]/20"
+                    className="w-full bg-[#E21D8F] hover:bg-pink-600 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-[#E21D8F]/20 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? "Submitting..." : "Submit Registration"}
                   </button>
@@ -615,25 +515,22 @@ export default function Landing() {
                   {submitSuccess && (
                     <div className="text-center flex flex-col gap-2">
                       <p className="text-green-400 font-semibold">
-                        Registration submitted successfully!
+                        Application submitted successfully!
                       </p>
-
                       <p className="text-sm text-gray-400">
-                        Redirecting to homepage in {countdown} seconds...
+                        Your application will be reviewed by our administrator.
                       </p>
                     </div>
                   )}
 
                   {submitError && (
-                    <p className="text-red-400 text-sm">
-                      {submitError}
-                    </p>
+                    <p className="text-red-400 text-sm">{submitError}</p>
                   )}
 
                   <p className="text-xs text-gray-500 text-center">
-                    Your registration will be reviewed by our administrator.
+                    You will receive your login credentials by email if your
+                    application is approved.
                   </p>
-
                 </form>
 
               </div>

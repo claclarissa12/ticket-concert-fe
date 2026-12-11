@@ -97,12 +97,12 @@ export default function SuperAdminUsers() {
                             </div>
 
                             <div>
-                                <Link
+                                {/* <Link
                                     href="/admin/users/create"
                                     className="px-5 py-3 bg-[#FBADCC] rounded-xl text-sm font-semibold text-black hover:opacity-90"
                                 >
                                     + Buat Akun
-                                </Link>
+                                </Link> */}
                             </div>
                         </div>
 

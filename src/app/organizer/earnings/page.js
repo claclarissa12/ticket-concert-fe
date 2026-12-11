@@ -64,8 +64,6 @@ export default function OrganizerEarningsPage() {
             setError("")
 
             const res = await organizerApi.getMySettlements()
-            console.log("EO SETTLEMENT RESPONSE:", res);
-            console.log("FIRST SETTLEMENT:", getItems(res)?.[0]);
 
             setSettlements(getItems(res))
         } catch (err) {
