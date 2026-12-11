@@ -18,6 +18,20 @@ export default function DetailEvent() {
     const [activeTab, setActiveTab] = useState("all")
     const [deletingId, setDeletingId] = useState(null)
 
+    const [showResolutionForm, setShowResolutionForm] = useState(false);
+    const [submittingResolution, setSubmittingResolution] = useState(false);
+    const [resolutionError, setResolutionError] = useState("");
+    const [resolutionSuccess, setResolutionSuccess] = useState("");
+
+    const [incidentForm, setIncidentForm] = useState({
+        reason_type: "force_majeure",
+        reason: "",
+        resolution: "cancelled",
+        refund_mode: "full",
+        refund_percentage: 100,
+        new_date: "",
+    });
+
 
     const fetchDetail = useCallback(async () => {
         if (!id) return
@@ -60,6 +74,68 @@ export default function DetailEvent() {
             setDeletingId(null)
         }
     }
+
+    const handleResolveConcert = async (e) => {
+    e.preventDefault();
+
+    setResolutionError("");
+    setResolutionSuccess("");
+
+    const {
+        reason_type,
+        reason,
+        resolution,
+        refund_mode,
+        refund_percentage,
+        new_date,
+    } = incidentForm;
+
+    if (!reason.trim()) {
+        setResolutionError("Please provide a reason.");
+        return;
+    }
+
+    if (
+        resolution === "rescheduled" &&
+        (!new_date || new Date(new_date) <= new Date())
+    ) {
+        setResolutionError("Please select a valid future date.");
+        return;
+    }
+
+    const payload = {
+        reason_type,
+        reason: reason.trim(),
+        resolution,
+        ...(resolution === "cancelled" && {
+            refund_mode,
+            ...(refund_mode === "partial" && {
+                refund_percentage: Number(refund_percentage),
+            }),
+        }),
+        ...(resolution === "rescheduled" && {
+            new_date: new Date(new_date).toISOString(),
+        }),
+    };
+
+    try {
+        setSubmittingResolution(true);
+
+        const res = await adminApi.resolveConcertIncident(id, payload);
+
+        setResolutionSuccess(
+            res.message || "Concert resolution submitted successfully."
+        );
+
+        setShowResolutionForm(false);
+        await fetchDetail();
+    } catch (err) {
+        console.error("RESOLVE CONCERT ERROR:", err);
+        setResolutionError(err.message || "Failed to resolve concert.");
+    } finally {
+        setSubmittingResolution(false);
+    }
+};
 
     useEffect(() => {
         fetchDetail()
@@ -325,7 +401,209 @@ export default function DetailEvent() {
                                         </div>
                                     </div>
                                 </div>
+                                
+                                <div className="bg-[#272727] rounded-2xl p-6 border border-[#333]">
+                                    <h2 className="text-lg font-semibold mb-2">
+                                        Concert Resolution
+                                    </h2>
 
+                                    <p className="text-sm text-gray-400 mb-4">
+                                        Handle cancellations, refunds, or event rescheduling.
+                                    </p>
+
+                                    {resolutionSuccess && (
+                                        <p className="text-sm text-green-400 mb-3">
+                                            {resolutionSuccess}
+                                        </p>
+                                    )}
+
+                                    {resolutionError && (
+                                        <p className="text-sm text-red-400 mb-3">
+                                            {resolutionError}
+                                        </p>
+                                    )}
+
+                                    {concert.status === "cancelled" ? (
+                                        <p className="text-sm text-gray-400">
+                                            This concert has already been cancelled.
+                                        </p>
+                                    ) : (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setResolutionError("");
+                                                    setShowResolutionForm(!showResolutionForm);
+                                                }}
+                                                className="w-full px-4 py-2.5 rounded-lg bg-[#FBADCC] text-black text-sm font-semibold hover:bg-[#f89abd]"
+                                            >
+                                                {showResolutionForm ? "Close Form" : "Resolve Concert"}
+                                            </button>
+
+                                            {showResolutionForm && (
+                                                <form
+                                                    onSubmit={handleResolveConcert}
+                                                    className="mt-5 space-y-4"
+                                                >
+                                                    <div>
+                                                        <label className="block text-sm mb-2">
+                                                            Reason category
+                                                        </label>
+                                                        <select
+                                                            value={incidentForm.reason_type}
+                                                            onChange={(e) =>
+                                                                setIncidentForm({
+                                                                    ...incidentForm,
+                                                                    reason_type: e.target.value,
+                                                                    resolution: e.target.value === "organizer_fault" ||
+                                                                        e.target.value === "platform_fault"
+                                                                        ? "cancelled"
+                                                                        : incidentForm.resolution,
+                                                                    refund_mode: e.target.value === "organizer_fault" ||
+                                                                        e.target.value === "platform_fault"
+                                                                        ? "full"
+                                                                        : incidentForm.refund_mode,
+                                                                })
+                                                            }
+                                                            className="w-full bg-[#1a1a1a] border border-[#444] rounded-lg p-3 text-sm"
+                                                        >
+                                                            <option value="force_majeure">Force majeure</option>
+                                                            <option value="organizer_fault">Organizer fault</option>
+                                                            <option value="platform_fault">Platform fault</option>
+                                                            <option value="other">Other</option>
+                                                        </select>
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="block text-sm mb-2">
+                                                            Explanation
+                                                        </label>
+                                                        <textarea
+                                                            required
+                                                            rows={3}
+                                                            value={incidentForm.reason}
+                                                            onChange={(e) =>
+                                                                setIncidentForm({
+                                                                    ...incidentForm,
+                                                                    reason: e.target.value,
+                                                                })
+                                                            }
+                                                            placeholder="Explain why this action is necessary..."
+                                                            className="w-full bg-[#1a1a1a] border border-[#444] rounded-lg p-3 text-sm"
+                                                        />
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="block text-sm mb-2">
+                                                            Resolution
+                                                        </label>
+                                                        <select
+                                                            value={incidentForm.resolution}
+                                                            disabled={
+                                                                incidentForm.reason_type === "organizer_fault" ||
+                                                                incidentForm.reason_type === "platform_fault"
+                                                            }
+                                                            onChange={(e) =>
+                                                                setIncidentForm({
+                                                                    ...incidentForm,
+                                                                    resolution: e.target.value,
+                                                                })
+                                                            }
+                                                            className="w-full bg-[#1a1a1a] border border-[#444] rounded-lg p-3 text-sm disabled:opacity-50"
+                                                        >
+                                                            <option value="cancelled">Cancel concert</option>
+                                                            <option value="rescheduled">Reschedule concert</option>
+                                                        </select>
+                                                    </div>
+
+                                                    {incidentForm.resolution === "rescheduled" ? (
+                                                        <div>
+                                                            <label className="block text-sm mb-2">
+                                                                New concert date
+                                                            </label>
+                                                            <input
+                                                                type="datetime-local"
+                                                                required
+                                                                value={incidentForm.new_date}
+                                                                onChange={(e) =>
+                                                                    setIncidentForm({
+                                                                        ...incidentForm,
+                                                                        new_date: e.target.value,
+                                                                    })
+                                                                }
+                                                                className="w-full bg-[#1a1a1a] border border-[#444] rounded-lg p-3 text-sm"
+                                                            />
+                                                        </div>
+                                                    ) : (
+                                                        <>
+                                                            <div>
+                                                                <label className="block text-sm mb-2">
+                                                                    Refund policy
+                                                                </label>
+                                                                <select
+                                                                    value={incidentForm.refund_mode}
+                                                                    disabled={
+                                                                        incidentForm.reason_type === "organizer_fault" ||
+                                                                        incidentForm.reason_type === "platform_fault"
+                                                                    }
+                                                                    onChange={(e) =>
+                                                                        setIncidentForm({
+                                                                            ...incidentForm,
+                                                                            refund_mode: e.target.value,
+                                                                        })
+                                                                    }
+                                                                    className="w-full bg-[#1a1a1a] border border-[#444] rounded-lg p-3 text-sm disabled:opacity-50"
+                                                                >
+                                                                    <option value="full">Full refund</option>
+                                                                    <option value="partial">Partial refund</option>
+                                                                </select>
+                                                            </div>
+
+                                                            {incidentForm.refund_mode === "partial" && (
+                                                                <div>
+                                                                    <label className="block text-sm mb-2">
+                                                                        Refund percentage
+                                                                    </label>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="1"
+                                                                        max="99"
+                                                                        required
+                                                                        value={incidentForm.refund_percentage}
+                                                                        onChange={(e) =>
+                                                                            setIncidentForm({
+                                                                                ...incidentForm,
+                                                                                refund_percentage: e.target.value,
+                                                                            })
+                                                                        }
+                                                                        className="w-full bg-[#1a1a1a] border border-[#444] rounded-lg p-3 text-sm"
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                        </>
+                                                    )}
+
+                                                    <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3">
+                                                        <p className="text-xs text-red-300">
+                                                            This action affects ticket validity and/or refund processing.
+                                                            Review the details before confirming.
+                                                        </p>
+                                                    </div>
+
+                                                    <button
+                                                        type="submit"
+                                                        disabled={submittingResolution}
+                                                        className="w-full px-4 py-3 rounded-lg bg-red-500 text-white text-sm font-semibold hover:bg-red-600 disabled:opacity-50"
+                                                    >
+                                                        {submittingResolution
+                                                            ? "Processing..."
+                                                            : "Confirm Resolution"}
+                                                    </button>
+                                                </form>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
                                 <div className="bg-[#272727] rounded-2xl p-6 border border-[#333]">
                                     <h2 className="text-lg font-semibold text-white mb-4">Quick Actions</h2>
                                     <button
