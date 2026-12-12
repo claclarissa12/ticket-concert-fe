@@ -8,6 +8,8 @@ import OrganizerSidebar from "@/components/EO/sidebarEO"
 import Link from "next/link"
 import { organizerApi, assetUrl } from "../../../../../../lib/api"
 import BackButton from "@/components/cards/back"
+import { useCallback } from "react"
+
 
 export default function DetailEvent() {
     const { id } = useParams()
@@ -23,28 +25,39 @@ export default function DetailEvent() {
     const [message, setMessage] = useState("")
     const [publishError, setPublishError] = useState("")
 
-    const fetchDetail = async () => {
-        if (!id) return
+    const [incident, setIncident] = useState(null);
+        
 
+    const fetchDetail = useCallback(async () => {
         try {
-            setLoading(true)
-            setError("")
+            setLoading(true);
+            setError("");
 
-            const [concertRes, tierRes] = await Promise.all([
+            const [concertRes, tierRes, incidentRes] = await Promise.all([
                 organizerApi.getMyConcertById(id),
-                organizerApi.getTiers(id)
-            ])
+                organizerApi.getTiers(id),
+                organizerApi.getConcertIncident(id)
+            ]);
 
-            setConcert(concertRes.data?.concert || concertRes.data)
+            setConcert(concertRes.data?.concert || concertRes.data);
 
-            const tiers = tierRes.data?.items || tierRes.data?.tiers || tierRes.data || []
-            setTicketTiers(Array.isArray(tiers) ? tiers : [])
+            const tiers =
+                tierRes.data?.items ||
+                tierRes.data?.tiers ||
+                tierRes.data ||
+                [];
+
+            setTicketTiers(Array.isArray(tiers) ? tiers : []);
+
+            setIncident(incidentRes.data?.incident || null);
+
         } catch (err) {
-            setError(err.message || "Gagal memuat detail konser")
+            console.error("FETCH CONCERT DETAIL ERROR:", err);
+            setError(err.message || "Failed to load concert details.");
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }
+    }, [id]);
 
     useEffect(() => {
         fetchDetail()
@@ -174,6 +187,143 @@ export default function DetailEvent() {
                         {publishError && (
                             <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-xl mb-5 text-sm">
                                 {publishError}
+                            </div>
+                        )}
+
+                        {incident && (
+                            <div className="bg-[#272727] rounded-2xl p-6 border border-[#FBADCC]/30 mb-6">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                                    <div>
+                                        <h2 className="text-lg font-semibold">
+                                            Concert Incident
+                                        </h2>
+                                        <p className="text-sm text-gray-400 mt-1">
+                                            An official resolution has been issued by the platform administrator.
+                                        </p>
+                                    </div>
+
+                                    <span className={`px-3 py-1 rounded-full text-xs font-semibold w-fit ${incident.processing_status === "completed"
+                                            ? "bg-green-500/20 text-green-400"
+                                            : incident.processing_status === "partial_failed"
+                                                ? "bg-red-500/20 text-red-400"
+                                                : "bg-yellow-500/20 text-yellow-400"
+                                        }`}>
+                                        {incident.processing_status?.replaceAll("_", " ").toUpperCase()}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                        <p className="text-xs text-gray-500 mb-1">Reason category</p>
+                                        <p className="text-sm font-medium capitalize">
+                                            {incident.reason_type?.replaceAll("_", " ")}
+                                        </p>
+                                    </div>
+
+                                    <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                        <p className="text-xs text-gray-500 mb-1">Resolution</p>
+                                        <p className="text-sm font-medium capitalize">
+                                            {incident.resolution}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="mt-4 bg-[#1a1a1a] rounded-xl p-4">
+                                    <p className="text-xs text-gray-500 mb-2">Administrator's explanation</p>
+                                    <p className="text-sm text-gray-300 whitespace-pre-line">
+                                        {incident.reason}
+                                    </p>
+                                </div>
+
+                                {incident.resolution === "rescheduled" && (
+                                    <div className="mt-4 bg-[#1a1a1a] rounded-xl p-4">
+                                        <p className="text-xs text-gray-500 mb-1">New concert date</p>
+                                        <p className="text-sm font-medium">
+                                            {incident.new_date
+                                                ? new Date(incident.new_date).toLocaleString("id-ID", {
+                                                    dateStyle: "long",
+                                                    timeStyle: "short"
+                                                })
+                                                : "Not available"}
+                                        </p>
+                                        <p className="text-xs text-green-400 mt-2">
+                                            Existing tickets remain valid.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {incident.resolution === "cancelled" && (
+                                    <div className="mt-4">
+                                        <h3 className="text-sm font-semibold mb-3">
+                                            Refund information
+                                        </h3>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                                            <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                                <p className="text-xs text-gray-500 mb-1">Refund policy</p>
+                                                <p className="text-sm font-medium capitalize">
+                                                    {incident.refund_mode}
+                                                    {incident.refund_mode === "partial"
+                                                        ? ` (${Number(incident.refund_percentage)}%)`
+                                                        : ""}
+                                                </p>
+                                            </div>
+
+                                            <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                                <p className="text-xs text-gray-500 mb-1">Total refund records</p>
+                                                <p className="text-sm font-medium">
+                                                    {(incident.refunds || []).length}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            {(incident.refunds || []).length === 0 ? (
+                                                <p className="text-sm text-gray-400">
+                                                    No refund records are available yet.
+                                                </p>
+                                            ) : (
+                                                incident.refunds.map((refund) => (
+                                                    <div
+                                                        key={refund.id}
+                                                        className="bg-[#1a1a1a] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                                    >
+                                                        <div>
+                                                            <p className="text-sm font-medium">
+                                                                Refund #{refund.id}
+                                                            </p>
+                                                            <p className="text-xs text-gray-500 mt-1">
+                                                                Order #{refund.order_id}
+                                                            </p>
+
+                                                            {refund.failure_reason && (
+                                                                <p className="text-xs text-red-400 mt-2">
+                                                                    {refund.failure_reason}
+                                                                </p>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="sm:text-right">
+                                                            <p className="text-sm font-semibold">
+                                                                {formatRupiah(refund.amount)}
+                                                            </p>
+
+                                                            <span className={`text-xs font-semibold ${refund.status === "succeeded"
+                                                                    ? "text-green-400"
+                                                                    : refund.status === "failed" ||
+                                                                        refund.status === "rejected"
+                                                                        ? "text-red-400"
+                                                                        : "text-yellow-400"
+                                                                }`}>
+                                                                {refund.status?.toUpperCase()}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                ))
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -396,7 +546,157 @@ export default function DetailEvent() {
                                         </div>
                                     </div>
                                 </div>
+                                <div className="bg-[#272727] rounded-2xl p-6 border border-[#333]">
+                                    <h2 className="text-lg font-semibold mb-2">
+                                        Concert Resolution
+                                    </h2>
 
+                                    <p className="text-sm text-gray-400 mb-5">
+                                        View the official resolution issued by the platform administrator.
+                                    </p>
+
+                                    {!incident ? (
+                                        <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                            <p className="text-sm text-gray-400">
+                                                No official concert resolution has been recorded by the administrator.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-4">
+
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="text-sm text-gray-400">
+                                                    Processing status
+                                                </span>
+
+                                                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${incident.processing_status === "completed"
+                                                        ? "bg-green-500/20 text-green-400"
+                                                        : incident.processing_status === "partial_failed"
+                                                            ? "bg-red-500/20 text-red-400"
+                                                            : "bg-yellow-500/20 text-yellow-400"
+                                                    }`}>
+                                                    {incident.processing_status
+                                                        ?.replaceAll("_", " ")
+                                                        .toUpperCase()}
+                                                </span>
+                                            </div>
+
+                                            <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                                <p className="text-xs text-gray-500 mb-1">
+                                                    Resolution
+                                                </p>
+
+                                                <p className="text-sm font-semibold capitalize">
+                                                    {incident.resolution}
+                                                </p>
+                                            </div>
+
+                                            <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                                <p className="text-xs text-gray-500 mb-1">
+                                                    Reason
+                                                </p>
+
+                                                <p className="text-sm font-medium capitalize">
+                                                    {incident.reason_type?.replaceAll("_", " ")}
+                                                </p>
+
+                                                <p className="text-sm text-gray-400 mt-2 whitespace-pre-line">
+                                                    {incident.reason}
+                                                </p>
+                                            </div>
+
+                                            {incident.resolution === "rescheduled" && (
+                                                <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                                    <p className="text-xs text-gray-500 mb-1">
+                                                        New concert date
+                                                    </p>
+
+                                                    <p className="text-sm font-medium">
+                                                        {incident.new_date
+                                                            ? new Date(incident.new_date).toLocaleString(
+                                                                "id-ID",
+                                                                {
+                                                                    dateStyle: "long",
+                                                                    timeStyle: "short"
+                                                                }
+                                                            )
+                                                            : "Not available"}
+                                                    </p>
+                                                </div>
+                                            )}
+
+                                            {incident.resolution === "cancelled" && (
+                                                <>
+                                                    <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                                        <p className="text-xs text-gray-500 mb-1">
+                                                            Refund policy
+                                                        </p>
+
+                                                        <p className="text-sm font-medium capitalize">
+                                                            {incident.refund_mode}
+                                                            {incident.refund_mode === "partial"
+                                                                ? ` (${Number(incident.refund_percentage)}%)`
+                                                                : ""}
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="bg-[#1a1a1a] rounded-xl p-4">
+                                                        <p className="text-xs text-gray-500 mb-3">
+                                                            Refund records
+                                                        </p>
+
+                                                        {(incident.refunds || []).length === 0 ? (
+                                                            <p className="text-sm text-gray-400">
+                                                                No refund records available.
+                                                            </p>
+                                                        ) : (
+                                                            <div className="space-y-3">
+                                                                {incident.refunds.map((refund) => (
+                                                                    <div
+                                                                        key={refund.id}
+                                                                        className="flex items-center justify-between gap-3 border-b border-[#333] pb-3 last:border-0 last:pb-0"
+                                                                    >
+                                                                        <div>
+                                                                            <p className="text-sm font-medium">
+                                                                                Refund #{refund.id}
+                                                                            </p>
+
+                                                                            <p className="text-xs text-gray-500">
+                                                                                Order #{refund.order_id}
+                                                                            </p>
+
+                                                                            {refund.failure_reason && (
+                                                                                <p className="text-xs text-red-400 mt-1">
+                                                                                    {refund.failure_reason}
+                                                                                </p>
+                                                                            )}
+                                                                        </div>
+
+                                                                        <div className="text-right shrink-0">
+                                                                            <p className="text-sm font-semibold">
+                                                                                {formatRupiah(refund.amount)}
+                                                                            </p>
+
+                                                                            <p className={`text-xs font-semibold ${refund.status === "succeeded"
+                                                                                    ? "text-green-400"
+                                                                                    : ["failed", "rejected"].includes(refund.status)
+                                                                                        ? "text-red-400"
+                                                                                        : "text-yellow-400"
+                                                                                }`}>
+                                                                                {refund.status?.toUpperCase()}
+                                                                            </p>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </>
+                                            )}
+
+                                        </div>
+                                    )}
+                                </div>
                                 <div className="bg-[#272727] rounded-2xl p-6 border border-[#333]">
                                     <h2 className="text-lg font-semibold mb-4">Quick Actions</h2>
                                     <div className="space-y-3">

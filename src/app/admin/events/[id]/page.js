@@ -403,8 +403,8 @@ export default function DetailEvent() {
                                 </div>
                                 
                                 <div className="bg-[#272727] rounded-2xl p-6 border border-[#333]">
-                                    <h2 className="text-lg font-semibold mb-2">
                                         Concert Resolution
+                                    <h2 className="text-lg font-semibold mb-2">
                                     </h2>
 
                                     <p className="text-sm text-gray-400 mb-4">
